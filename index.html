@@ -1187,7 +1187,15 @@ function settingsModal(){
   };
   $("#s-reset").onclick=()=>{
     if(!confirm("Delete ALL orders, customers and settings? This cannot be undone."))return;
-    localStorage.removeItem(LS);state=normalize(seed());save();
+    let fresh;
+    try{
+      fresh=normalize(seed());
+      const encoded=JSON.stringify(fresh);
+      // Never delete the old record before a replacement has been saved.
+      localStorage.setItem(LS,encoded);
+      if(localStorage.getItem(LS)!==encoded)throw Error("Storage write not confirmed");
+    }catch(e){toast("Reset could not be saved or verified. The active workspace was not changed.");return;}
+    state=fresh;
     closeModal();render();toast("Reset done");
   };
 }
