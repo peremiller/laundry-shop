@@ -229,3 +229,27 @@ test("startup preserves saved bytes and refuses malformed or inaccessible storag
   assert.equal(fresh.value.orders[0].id,"order-1");
   assert.equal(bootFrom(null,{silent:true}).value,null);
 });
+
+test("confirmed reset retains active workspace if storage refuses replacement",()=>{
+  const start=html.indexOf('$("#s-reset").onclick=()=>{');
+  const end=html.indexOf("\n  };",start);
+  assert.ok(start>0&&end>start);
+  const reset=html.slice(start,end+5);
+  for(const mode of ["cancel","throw","silent","success"]){
+    const previous={orders:[{id:"old"}]},fresh={orders:[]};
+    let state=previous,stored=JSON.stringify(previous),removed=0,writes=0,renders=0;
+    const messages=[],node={};
+    const env={$:()=>node,confirm:()=>mode!=="cancel",LS:"sudsflow.v1",
+      state,normalize:d=>d,seed:()=>fresh,
+      localStorage:{removeItem(){removed++;stored=null;},setItem(k,v){writes++;if(mode==="throw")throw Error("quota");if(mode!=="silent")stored=v;},getItem(){return stored;}},
+      save(){env.localStorage.setItem(env.LS,JSON.stringify(env.state));},
+      closeModal(){},render(){renders++;},toast(m){messages.push(m);}};
+    runInNewContext(reset,env);node.onclick();
+    assert.equal(removed,0);
+    assert.equal(writes,mode==="cancel"?0:1);
+    assert.strictEqual(env.state,mode==="success"?fresh:previous);
+    assert.equal(stored,JSON.stringify(mode==="success"?fresh:previous));
+    assert.equal(renders,mode==="success"?1:0);
+    if(mode==="throw"||mode==="silent")assert.match(messages.at(-1),/not changed/i);
+  }
+});
