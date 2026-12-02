@@ -253,3 +253,21 @@ test("confirmed reset retains active workspace if storage refuses replacement",(
     if(mode==="throw"||mode==="silent")assert.match(messages.at(-1),/not changed/i);
   }
 });
+
+
+test("operational status badges retain AA text contrast",()=>{
+  const luminance=hex=>{
+    const rgb=hex.match(/[a-f0-9]{2}/gi).map(part=>parseInt(part,16)/255)
+      .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  };
+  const css=html.slice(html.indexOf("<style>"),html.indexOf("</style>"));
+  const lastToken=name=>Array.from(css.matchAll(new RegExp("--"+name+":\\s*(#[0-9a-f]{6})","gi"))).at(-1)?.[1];
+  for(const [selector,token] of [["st-drying","warn-soft"],["st-ready","ok-soft"],["pay-paid","ok-soft"]]){
+    const foreground=css.match(new RegExp("\\."+selector+"\\{background:var\\(--"+token+"\\);color:(#[0-9a-f]{6})\\}","i"))?.[1];
+    const background=lastToken(token);
+    assert.ok(foreground&&background,"Missing explicit contrast pair for "+selector);
+    const light=[luminance(foreground),luminance(background)].sort((a,b)=>b-a);
+    assert.ok((light[0]+.05)/(light[1]+.05)>=4.5,selector+" fails AA text contrast");
+  }
+});
